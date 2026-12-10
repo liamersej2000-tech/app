@@ -88,6 +88,7 @@ const ICONS = {
   trash: '<path d="M5 7h14M10 4h4M7 7l1 13h8l1-13"/>',
   close: '<path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/>',
   reset: '<path d="M5 12a7 7 0 1 0 2.1-5"/><path d="M5 4.5V8h3.5"/>',
+  phone: '<rect x="7" y="3.5" width="10" height="17" rx="2.5"/><path d="M11 17.3h2"/>',
   globe: '<circle cx="12" cy="12" r="8"/><path d="M4 12h16M12 4c2.3 2.2 3.4 4.9 3.4 8s-1.1 5.8-3.4 8c-2.3-2.2-3.4-4.9-3.4-8S9.7 6.2 12 4z"/>',
   calendar: '<rect x="4" y="5.5" width="16" height="14.5" rx="2.5"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4"/>',
 };

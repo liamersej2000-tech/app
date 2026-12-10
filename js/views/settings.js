@@ -1,5 +1,6 @@
 // Indstillinger: en oversigt med underpunkter. Nye features får deres egen side her.
-// Skærmtid, blokering og beskeder gemmer dine valg nu. Selve funktionen kræver en rigtig app (trin C/D); en hjemmeskærm-app må ikke styre andre apps eller sende beskeder af sig selv.
+// Skærmtid, blokering og beskeder gemmer dine valg. En hjemmeskærm-app må ikke styre andre apps eller sende beskeder af sig selv,
+// så siderne har guides til iPhonens egen Skærmtid, Fokus og Genveje med dine valg sat ind. En rigtig app (trin C/D) kan gøre det selv.
 import { esc, icon, key, today, fmtMins, hm } from '../util.js';
 import {
   st, hooks, daysSinceStart, setting, setSetting, setUser, setJournalGoal, principles,
@@ -8,7 +9,7 @@ import {
 import { phead, sh } from '../comp.js';
 import { APPS, BLOCK_LEVELS } from '../lists.js';
 import { VIEWS } from '../progress.js';
-import { t, tn, N_, LANGS, getLang } from '../i18n.js';
+import { t, tn, N_, LANGS, getLang, locale } from '../i18n.js';
 
 const SECTIONS = [['daily', N_('Daglige mål')], ['chart', N_('Progression')], ['future', N_('Fremtidige mål')], ['journal', N_('Journal')]];
 const THEMES = [
@@ -28,6 +29,21 @@ const action = (act, ic, title, sub, cls = '') => `<button class="srow2 link${cl
 const stepper = (val, attrs, unit = t('min')) => `<span class="mini-step"><button ${attrs} data-d="-5" aria-label="${t('Mindre')}">${icon('minus')}</button><b>${val}<small>${unit}</small></b><button ${attrs} data-d="5" aria-label="${t('Mere')}">${icon('plus')}</button></span>`;
 const phoneNote = txt => `<p class="s-note">${icon('lock')}<span>${txt}</span></p>`;
 const back = t => phead(t, '#/indstillinger');
+
+// ── Guides til iPhone ─────────────────────────────────────
+// Appen må ikke selv styre andre apps. Det kan iPhonens egen Skærmtid, Fokus og Genveje, så her står trinene med dine valg sat ind.
+const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const b_ = s => `<b>${s}</b>`;
+const path = (...xs) => b_(xs.join(' › '));
+const andList = xs => { try { return new Intl.ListFormat(locale(), { type: 'conjunction' }).format(xs); } catch { return xs.join(', '); } };
+const appNames = keys => andList(keys.map(k => t(APPS.find(a => a[0] === k)?.[1] || k)));
+const copyBox = txt => `<div class="g-copy"><p>${esc(txt)}</p><button class="btn btn-ghost sm" data-act="scopy" data-text="${esc(txt)}">${t('Kopiér')}</button></div>`;
+const guide = (title, sub, steps, foot = '') => `<details class="card guide"${IOS ? ' open' : ''}>
+  <summary>${icon('phone')}<span class="s2-main"><b>${title}</b><i>${sub}</i></span>${icon('down')}</summary>
+  <ol>${steps.map(s => `<li>${s}</li>`).join('')}</ol>
+  ${foot ? `<p class="g-foot">${foot}</p>` : ''}<p class="g-foot">${t('Navnene kan stå lidt anderledes, alt efter din iOS.')}</p>
+</details>`;
+const shortcutStart = () => t('Åbn {p}, og tryk {b}.', { p: path(t('Genveje'), t('Automatisering')), b: b_('+') });
 
 // ── Oversigt ──────────────────────────────────────────────
 function hub() {
@@ -124,7 +140,7 @@ function skaermtid() {
   return `${back(t('Skærmtid'))}
 <h1 class="title">${t('Skærm<span class="dim">tid</span>')}</h1>
 <p class="sub">${t('Vennen spørger. Den tvinger aldrig.')}</p>
-${phoneNote(t('Dine valg gemmes. At holde øje med dine andre apps kræver den rigtige app fra App Store eller Google Play. Udgaven på hjemmeskærmen må ikke se andre apps.'))}
+${phoneNote(t('Appen må ikke selv se dine andre apps. På iPhone kan Skærmtid og Genveje gøre det for den. Se guiderne nederst.'))}
 
 <div class="card list mt">
   ${toggle('screen.on', t('Spørg mig, når tiden løber'), t('Efter et stykke tid siger vennen det og spørger, om du vil fortsætte'))}
@@ -147,7 +163,25 @@ ${sh(t('Sådan lyder det'))}
   ${msgs.map(([t, txt]) => `<div class="bubble"><span class="label">${fmtMins(t)}</span><p>${txt}</p></div>`).join('')}
   <p class="s-foot">${t('Lukker du selv appen: <b>“Lukkede du lige selv? Det så jeg godt, {name}.”</b>', { name })}</p>
 </div>
-</div>`;
+</div>
+
+${sh(t('På din iPhone'))}
+${screenGuides(s)}`;
+}
+
+function screenGuides(s) {
+  const keys = Object.keys(s.apps);
+  const apps = keys.length ? b_(appNames(keys)) : t('de apps, du vil holde øje med');
+  const limits = keys.length ? b_(keys.map(k => `${t(APPS.find(a => a[0] === k)?.[1] || k)} ${s.apps[k]} ${t('min')}`).join(' · ')) : '';
+  return guide(t('Spørg efter et stykke tid'), `${t('Skærmtid')} › ${t('Appgrænser')}`, [
+    t('Åbn {p}, og tryk {b}.', { p: path(t('Indstillinger'), t('Skærmtid'), t('Appgrænser')), b: b_(t('Tilføj grænse')) }),
+    keys.length ? t('Lav én grænse for hver app med minutterne herover: {list}.', { list: limits }) : t('Vælg først de apps, du vil holde øje med, herover.'),
+    t('Lad {b} være slået fra. Så spørger iPhonen, og du kan altid vælge at fortsætte. Ligesom vennen.', { b: b_(t('Bloker ved grænse')) }),
+  ]) + guide(t('Vennen siger noget, når du åbner appen'), `${t('Genveje')} › ${t('Automatisering')}`, [
+    shortcutStart(),
+    t('Vælg {b}, vælg {apps}, sæt flueben ved {c}, og vælg {d}.', { b: b_(t('App')), apps, c: b_(t('Åbnes')), d: b_(t('Kør med det samme')) }),
+    t('Tilføj handlingen {b}, og sæt denne tekst ind:', { b: b_(t('Vis notifikation')) }) + copyBox(t('Hej {name}. Du åbnede den lige. Er det det, du har lyst til nu?', { name: st().user.name })),
+  ]);
 }
 
 // ── Blokering ─────────────────────────────────────────────
@@ -160,16 +194,40 @@ function blokering() {
   return `${back(t('Blokering'))}
 <h1 class="title">${t('Bloke<span class="dim">ring</span>')}</h1>
 <p class="sub">${t('Frivilligt. Du bestemmer, hvor svært det skal være.')}</p>
-${phoneNote(t('Dine valg gemmes. Selve blokeringen kræver den rigtige app fra App Store eller Google Play. Udgaven på hjemmeskærmen kan ikke lukke andre apps eller sider.'))}
+${phoneNote(t('Appen kan ikke selv lukke andre apps eller sider. På iPhone kan Skærmtid og Fokus gøre det. Se guiderne herunder.'))}
 
 ${sh(t('18+ blokering'))}
 ${b.adult ? adultOn(b) : adultOff(b)}
+${adultGuide(b)}
 
 ${sh(t('Under Lock in'))}
 <div class="card list">
   ${toggle('block.lockApps', t('Luk apps ude under Lock in'), t('Mens en Lock in kører, er de valgte apps lukket'))}
   ${b.lockApps ? `<div class="srow2 col"><span class="s2-main"><b>${t('Hvilke apps')}</b></span><div class="chips">${APPS.map(([k, n]) => `<button class="chip${b.lockList.includes(k) ? ' on' : ''}" data-act="slockapp" data-app="${k}" aria-pressed="${b.lockList.includes(k)}">${t(n)}</button>`).join('')}</div></div>` : ''}
-</div>`;
+</div>
+${lockGuide(b)}`;
+}
+
+function adultGuide(b) {
+  const code = b_(t('Lås indstillinger for Skærmtid'));
+  return guide(t('18+ på iPhone'), `${t('Skærmtid')} › ${t('Indhold og anonymitet')}`, [
+    t('Åbn {p}, og slå Skærmtid til, hvis den er slået fra.', { p: path(t('Indstillinger'), t('Skærmtid')) }),
+    t('Tryk {b}, og slå det til.', { b: b_(t('Indhold og anonymitet')) }),
+    t('Tryk {p}, og vælg {b}.', { p: path(t('App Store, medier, web og køb'), t('Webindhold')), b: b_(t('Begræns websteder for voksne')) }),
+    b.level === 'hardcore'
+      ? t('Tryk {b} under Skærmtid, og lad {x} vælge koden, uden at du ser den.', { b: code, x: esc(b.person || t('en, du stoler på')) })
+      : t('Tryk {b} under Skærmtid, og vælg en kode. Så slår du den ikke fra ved et uheld.', { b: code }),
+  ], t('Vil du slå den fra, så gør det her i appen først. Vennen spørger, før du gør det.'));
+}
+
+function lockGuide(b) {
+  const apps = b.lockList.length ? b_(appNames(b.lockList)) : t('de apps, der forstyrrer dig');
+  return guide(t('Lock in på iPhone'), t('Fokus'), [
+    t('Åbn {p}, tryk {b}, og vælg {c}. Kald den Lock in.', { p: path(t('Indstillinger'), t('Fokus')), b: b_('+'), c: b_(t('Tilpasset')) }),
+    t('Under {b} vælger du, at {apps} skal være stille.', { b: b_(t('Apps')), apps }),
+    t('Under {b} kan du vælge en hjemmeskærm uden de apps.', { b: b_(t('Tilpas skærme')) }),
+    t('Slå Lock in til i {b}, når du starter en Lock in.', { b: b_(t('Kontrolcenter')) }),
+  ]);
 }
 
 function adultOff(b) {
@@ -269,7 +327,7 @@ function beskeder() {
   return `${back(t('Beskeder'))}
 <h1 class="title">${t('Beske<span class="dim">der</span>')}</h1>
 <p class="sub">${t('Vennen skriver på det rigtige tidspunkt.')}</p>
-${phoneNote(t('Dine valg gemmes. Beskeder, der kommer af sig selv på de valgte tider, kræver den rigtige app fra App Store eller Google Play.'))}
+${phoneNote(t('Appen kan ikke selv sende beskeder på bestemte tider. På iPhone kan Genveje gøre det. Se guiden nederst.'))}
 
 <div class="card list mt">${toggle('notify.on', t('Beskeder fra vennen'), t('Slå alt fra her, hvis du vil have ro'))}</div>
 
@@ -299,6 +357,14 @@ ${sh(t('Sådan lyder det'))}
   <div class="bubble"><span class="label">${hm('0000-00-00T' + n.morning)}</span><p>${t('Godmorgen {name}. Jeg har en god fornemmelse med i dag. Hvad går vi efter?', { name })}</p></div>
   <div class="bubble"><span class="label">${hm('0000-00-00T' + n.evening)}</span><p>${t('Du gjorde det, du sagde. Jeg er stolt af dig. Sov godt.')}</p></div>
 </div>
+
+${sh(t('På din iPhone'))}
+${guide(t('Beskeder på iPhone'), `${t('Genveje')} › ${t('Automatisering')}`, [
+  shortcutStart(),
+  t('Vælg {b}, sæt den til {time} hver dag, og vælg {c}.', { b: b_(t('Tidspunkt på dagen')), time: b_(hm('0000-00-00T' + n.morning)), c: b_(t('Kør med det samme')) }),
+  t('Tilføj handlingen {b}, og sæt denne tekst ind:', { b: b_(t('Vis notifikation')) }) + copyBox(t('Godmorgen {name}. Jeg har en god fornemmelse med i dag. Hvad går vi efter?', { name: st().user.name })),
+  t('Gør det samme kl. {time} med aftenens besked:', { time: b_(hm('0000-00-00T' + n.evening)) }) + copyBox(t('Du gjorde det, du sagde. Jeg er stolt af dig. Sov godt.')),
+])}
 </div>`;
 }
 
@@ -396,6 +462,10 @@ export const acts = {
   },
   sjournal(el) { setJournalGoal(el.dataset.id || null); hooks.refresh(); },
   slang(el) { hooks.setLang(el.dataset.v); },
+  async scopy(el) {
+    try { await navigator.clipboard.writeText(el.dataset.text); hooks.toast(t('Kopieret')); }
+    catch { getSelection()?.selectAllChildren(el.previousElementSibling); }
+  },
 
   // 18+ blokering
   bon() { bstep = 'on'; draftLevel = setting('block.level'); hooks.refresh(); },
