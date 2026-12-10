@@ -1,14 +1,15 @@
 // Gør appen brugbar uden net, når den er lagt på hjemmeskærmen.
 // Appens egne filer: hent nyeste, når der er net, ellers brug den gemte kopi.
 // Skrifter fra Google: gem første gang og brug kopien derefter.
-const CACHE = 'app2-v1';
+const CACHE = 'app2-v2';
 const CORE = [
   './', './index.html', './manifest.webmanifest', './icon.svg', './icon-192.png', './icon-512.png', './apple-touch-icon.png',
   './css/app.css',
   './js/main.js', './js/store.js', './js/data.js', './js/util.js', './js/lists.js', './js/comp.js', './js/photos.js', './js/progress.js',
   './js/views/welcome.js', './js/views/home.js', './js/views/daily.js', './js/views/future.js', './js/views/goal.js', './js/views/journal.js',
   './js/views/entry.js', './js/views/lockin.js', './js/views/stats.js', './js/views/principles.js', './js/views/start.js',
-  './js/views/settings.js', './js/views/calendar.js',
+  './js/views/settings.js', './js/views/calendar.js', './js/i18n.js',
+  ...['en', 'sv', 'nb', 'de', 'nl', 'fr', 'es', 'it', 'pt'].map(l => `./js/i18n/${l}.js`),
 ];
 
 self.addEventListener('install', e => {

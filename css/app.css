@@ -604,6 +604,10 @@ label.chip input { position: absolute; opacity: 0; pointer-events: none; }
 .st-why { font-family: var(--f-disp); font-style: italic; font-size: 18px; color: var(--pink); border-top: 1px solid var(--line-2); padding: 14px 0 12px; margin: 0; }
 .st-foot { display: flex; flex-direction: column; gap: 4px; padding-top: 24px; }
 .st-foot .linkbtn { margin-top: 6px; }
+/* Sprogvalg øverst til højre på første side */
+.st-lang { position: absolute; top: calc(var(--st) + 14px); right: 18px; z-index: 2; display: flex; align-items: center; gap: 6px; color: var(--mute); border: 1px solid var(--line); border-radius: 999px; padding: 0 4px 0 10px; background: var(--card, transparent); }
+.st-lang svg { width: 16px; height: 16px; flex: none; }
+.st-lang select { appearance: none; -webkit-appearance: none; border: 0; background: transparent; color: var(--ink-2); font: inherit; font-size: 14px; padding: 8px 8px 8px 0; outline: none; cursor: pointer; }
 
 /* ── Principper ────────────────────────────────────────── */
 .prow { display: flex; align-items: center; gap: 12px; padding: 12px 0; }

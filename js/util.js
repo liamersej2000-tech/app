@@ -1,4 +1,5 @@
-// Små hjælpere: datoer, tal, tekst og ikoner. Ingen afhængigheder.
+// Små hjælpere: datoer, tal, tekst og ikoner. Datoer og tal følger det valgte sprog.
+import { t, locale, getLang } from './i18n.js';
 
 export const $ = (s, r = document) => r.querySelector(s);
 export const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -15,37 +16,39 @@ export const today = () => { const x = new Date(); x.setHours(0, 0, 0, 0); retur
 export const diffDays = (a, b) => Math.round((b - a) / 864e5);
 export const localISO = d => `${key(d)}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 
-export const DAYS = ['søndag', 'mandag', 'tirsdag', 'onsdag', 'torsdag', 'fredag', 'lørdag'];
-export const DSHORT = ['Søn', 'Man', 'Tir', 'Ons', 'Tor', 'Fre', 'Lør'];
-export const DLETTER = ['S', 'M', 'T', 'O', 'T', 'F', 'L'];
-export const MONTHS = ['januar', 'februar', 'marts', 'april', 'maj', 'juni', 'juli', 'august', 'september', 'oktober', 'november', 'december'];
-const MSHORT = ['jan.', 'feb.', 'mar.', 'apr.', 'maj', 'jun.', 'jul.', 'aug.', 'sep.', 'okt.', 'nov.', 'dec.'];
-
+// Navne på ugedage og måneder fra browseren, på det valgte sprog (0 = søndag)
+const fmt = o => new Intl.DateTimeFormat(locale(), o);
+const SUN = new Date(2026, 0, 4); // en søndag
+const wdDate = i => addDays(SUN, i);
 export const cap = s => (s ? s[0].toUpperCase() + s.slice(1) : s);
-export const dayName = d => DAYS[d.getDay()];
-export const longDate = d => `${d.getDate()}. ${MONTHS[d.getMonth()]}`;
-export const shortDate = d => `${d.getDate()}. ${MSHORT[d.getMonth()]}`;
-export const fullDate = d => `${d.getDate()}. ${MONTHS[d.getMonth()]} ${d.getFullYear()}`;
-export const hm = ts => ts.slice(11, 16).replace(':', '.');
+export const wdName = i => fmt({ weekday: 'long' }).format(wdDate(i));
+export const wdShort = i => cap(fmt({ weekday: 'short' }).format(wdDate(i)).replace(/\.$/, ''));
+export const wdLetter = i => fmt({ weekday: 'narrow' }).format(wdDate(i)).toUpperCase();
+export const monthName = m => fmt({ month: 'long' }).format(new Date(2026, m, 1));
+export const dayName = d => fmt({ weekday: 'long' }).format(d);
+export const longDate = d => fmt({ day: 'numeric', month: 'long' }).format(d);
+export const shortDate = d => fmt({ day: 'numeric', month: 'short' }).format(d);
+export const fullDate = d => fmt({ day: 'numeric', month: 'long', year: 'numeric' }).format(d);
+export const hm = ts => (getLang() === 'da' ? ts.slice(11, 16).replace(':', '.') : ts.slice(11, 16));
 
 export function relDay(d) {
   const n = diffDays(d, today());
-  if (n === 0) return 'i dag';
-  if (n === 1) return 'i går';
+  if (n === 0) return t('i dag');
+  if (n === 1) return t('i går');
   return `${dayName(d)} ${longDate(d)}`;
 }
 
 export function greeting(h = new Date().getHours()) {
-  if (h < 5) return 'God nat';
-  if (h < 10) return 'God morgen';
-  if (h < 12) return 'God formiddag';
-  if (h < 18) return 'God eftermiddag';
-  return 'God aften';
+  if (h < 5) return t('God nat');
+  if (h < 10) return t('God morgen');
+  if (h < 12) return t('God formiddag');
+  if (h < 18) return t('God eftermiddag');
+  return t('God aften');
 }
 
 export const pct = v => Math.round((v || 0) * 100);
-export const fmtMins = n => (n < 60 ? `${n} min` : n % 60 ? `${Math.floor(n / 60)} t ${n % 60} min` : `${n / 60} t`);
-export const dec1 = v => (v == null ? '—' : v.toFixed(1).replace('.', ','));
+export const fmtMins = n => (n < 60 ? t('{n} min', { n }) : n % 60 ? t('{h} t {m} min', { h: Math.floor(n / 60), m: n % 60 }) : t('{h} t', { h: n / 60 }));
+export const dec1 = v => (v == null ? '—' : v.toLocaleString(locale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 }));
 
 export const uid = p => p + Date.now().toString(36).slice(-4) + Math.random().toString(36).slice(2, 6);
 
@@ -85,6 +88,7 @@ const ICONS = {
   trash: '<path d="M5 7h14M10 4h4M7 7l1 13h8l1-13"/>',
   close: '<path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/>',
   reset: '<path d="M5 12a7 7 0 1 0 2.1-5"/><path d="M5 4.5V8h3.5"/>',
+  globe: '<circle cx="12" cy="12" r="8"/><path d="M4 12h16M12 4c2.3 2.2 3.4 4.9 3.4 8s-1.1 5.8-3.4 8c-2.3-2.2-3.4-4.9-3.4-8S9.7 6.2 12 4z"/>',
   calendar: '<rect x="4" y="5.5" width="16" height="14.5" rx="2.5"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4"/>',
 };
 export const icon = (n, cls = '') => `<svg class="ic ${cls}" viewBox="0 0 24 24" aria-hidden="true">${ICONS[n] || ''}</svg>`;

@@ -1,25 +1,26 @@
 // Fælles byggeklodser, som flere sider bruger.
-import { esc, icon, CHK, today, key, fromKey, shortDate, longDate, dayName, cap, hm, relDay, DSHORT, pct } from './util.js';
+import { esc, icon, CHK, today, key, fromKey, shortDate, longDate, dayName, cap, hm, relDay, wdShort, pct } from './util.js';
 import { ui, setting, streak, isDone, series, dayRate, daysSinceStart, futureCount, taskOf, daysLeft, notesFor, moodSeries } from './store.js';
 import { MOODS, principlesShare } from './lists.js';
 import { tilt } from './photos.js';
+import { t, tn } from './i18n.js';
 
 export const phead = (crumb, back = '#/', right = '<span></span>') =>
-  `<header class="phead"><a class="iconbtn" href="${back}" aria-label="Tilbage">${icon('back')}</a><span class="label">${crumb}</span>${right}</header>`;
+  `<header class="phead"><a class="iconbtn" href="${back}" aria-label="${t('Tilbage')}">${icon('back')}</a><span class="label">${crumb}</span>${right}</header>`;
 
-export const sh = (label, href, more = 'Se alle') =>
+export const sh = (label, href, more = t('Se alle')) =>
   `<div class="sh"><span class="label">${label}</span><i class="rule"></i>${href ? `<a class="more" href="${href}">${more}</a>` : ''}</div>`;
 
 export function daysLabel(days) {
   const s = [...days].sort().join('');
-  if (s === '0123456') return 'Hver dag';
-  if (s === '12345') return 'Hverdage';
-  if (s === '06') return 'Weekend';
-  return [1, 2, 3, 4, 5, 6, 0].filter(d => days.includes(d)).map(d => DSHORT[d]).join(' · ');
+  if (s === '0123456') return t('Hver dag');
+  if (s === '12345') return t('Hverdage');
+  if (s === '06') return t('Weekend');
+  return [1, 2, 3, 4, 5, 6, 0].filter(d => days.includes(d)).map(wdShort).join(' · ');
 }
 
-export const dagN = n => `${n} ${n === 1 ? 'dag' : 'dage'}`;
-export const dlText = n => (n < 0 ? `${-n} dage over` : n === 0 ? 'I dag' : n === 1 ? 'I morgen' : `${n} dage tilbage`);
+export const dagN = n => tn(n, '{n} dag', '{n} dage');
+export const dlText = n => (n < 0 ? tn(-n, '{n} dag over', '{n} dage over') : n === 0 ? t('I dag') : n === 1 ? t('I morgen') : t('{n} dage tilbage', { n }));
 
 // En række med flueben. Bruges til daglige mål, delmål og regler.
 export function checkRow({ done, just, act, data, title, meta = '', href = '', cls = '' }) {
@@ -36,7 +37,7 @@ export function taskRow(g, date) {
   return checkRow({
     done: isDone(g.id, date), just: ui.just === g.id, act: 'toggle',
     data: { id: g.id, day: key(date) }, title: g.title, href: `#/maal/${g.id}`,
-    meta: (n >= 2 ? `${n} dage i træk` : daysLabel(g.days)) + (taskOf(g) ? `<span class="for-tag">${icon('target')}${esc(taskOf(g).title)}</span>` : ''),
+    meta: (n >= 2 ? t('{n} dage i træk', { n }) : daysLabel(g.days)) + (taskOf(g) ? `<span class="for-tag">${icon('target')}${esc(taskOf(g).title)}</span>` : ''),
   });
 }
 
@@ -91,6 +92,10 @@ function smooth(p) {
 }
 const avgOf = a => { const v = a.filter(p => p.v != null); return v.length ? v.reduce((s, p) => s + p.v, 0) / v.length : null; };
 
+// Knapperne 1 uge · 1 måned · Alt (graf, sti, statistik og journal)
+export const periodSeg = (val, act, attr = 'v') => [[7, t('1 uge')], [30, t('1 måned')], ['alt', t('Alt')]]
+  .map(([v, l]) => `<button class="${String(val) === String(v) ? 'on' : ''}" data-act="${act}" data-${attr}="${v}">${l}</button>`).join('');
+
 export function chart(range) {
   const total = daysSinceStart();
   const n = range === 'alt' ? Math.max(total, 8) : range;
@@ -113,25 +118,25 @@ export function chart(range) {
   const todayMark = tv == null || !last ? '' :
     `<path class="ch-dash" d="M${last[0]},${last[1]} L${X(n - 1)},${Y(tv)}"/><circle class="ch-today" cx="${X(n - 1)}" cy="${Y(tv)}" r="3.4"/>`;
   const grid = [1, 0.5, 0].map(v => `<line class="ch-grid" x1="${pl}" x2="${W - pr + 4}" y1="${Y(v)}" y2="${Y(v)}"/><text class="ch-lbl" x="${W}" y="${Y(v) + 3}" text-anchor="end">${v * 100}</text>`).join('');
-  const xl = `<text class="ch-lbl" x="${pl}" y="${H - 4}">${shortDate(ser[0].d)}</text><text class="ch-lbl" x="${X(n - 1)}" y="${H - 4}" text-anchor="end">I dag</text>`;
+  const xl = `<text class="ch-lbl" x="${pl}" y="${H - 4}">${shortDate(ser[0].d)}</text><text class="ch-lbl" x="${X(n - 1)}" y="${H - 4}" text-anchor="end">${t('I dag')}</text>`;
 
   const avg = avgOf(past);
   let foot = '';
   if (total < 3) {
-    foot = 'Grafen tegner sig, når du har brugt appen et par dage.';
+    foot = t('Grafen tegner sig, når du har brugt appen et par dage.');
   } else if (total - 1 >= 2 * (n - 1)) {
     const prev = avgOf(series(2 * n - 1).slice(0, n - 1));
     const dlt = Math.round(((avg || 0) - (prev || 0)) * 100);
-    foot = `<b class="${dlt >= 0 ? 'up' : 'down'}">${dlt >= 0 ? '+' : '−'}${Math.abs(dlt)} point</b> mod de ${n - 1} dage før`;
+    foot = `<b class="${dlt >= 0 ? 'up' : 'down'}">${t('{s}{n} point', { s: dlt >= 0 ? '+' : '−', n: Math.abs(dlt) })}</b> ${t('mod de {n} dage før', { n: n - 1 })}`;
   } else {
     const all = series(total).slice(0, -1);
     const a = avgOf(all.slice(0, 7)), b = avgOf(all.slice(-7));
-    foot = `Første uge <b>${pct(a)} %</b> <span class="arrow">→</span> sidste uge <b>${pct(b)} %</b>`;
+    foot = `${t('Første uge')} <b>${pct(a)} %</b> <span class="arrow">→</span> ${t('sidste uge')} <b>${pct(b)} %</b>`;
   }
-  const seg = [[7, '1 uge'], [30, '1 måned'], ['alt', 'Alt']].map(([v, l]) => `<button class="${range === v ? 'on' : ''}" data-act="range" data-n="${v}">${l}</button>`).join('');
+  const seg = periodSeg(range, 'range', 'n');
 
-  return `<div class="ch-head"><div><b class="num">${pct(avg)}<small>%</small></b><span class="label">Snit pr. dag</span></div><div class="seg">${seg}</div></div>
-  <svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Andel af daglige mål klaret pr. dag. Træk hen over grafen for at se hver dag." data-n="${n}">
+  return `<div class="ch-head"><div><b class="num">${pct(avg)}<small>%</small></b><span class="label">${t('Snit pr. dag')}</span></div><div class="seg">${seg}</div></div>
+  <svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${t('Andel af daglige mål klaret pr. dag. Træk hen over grafen for at se hver dag.')}" data-n="${n}">
     <defs><linearGradient id="chg" x1="0" x2="0" y1="0" y2="1"><stop offset="0" style="stop-color:var(--pink)" stop-opacity=".22"/><stop offset="1" style="stop-color:var(--pink)" stop-opacity="0"/></linearGradient></defs>
     ${grid}<path class="ch-area" d="${area}"/>${dots}<path class="ch-line" pathLength="1" d="${line}"/>${todayMark}${xl}
     <g class="ch-cur"><line x1="0" x2="0" y1="${pt - 4}" y2="${Y(0)}"/><circle r="4.2"/></g>
@@ -169,8 +174,8 @@ export function bindChart(root) {
     if (r) { c.setAttribute('cx', X(i)); c.setAttribute('cy', Y(r.rate)); }
     const when = cap(relDay(p.d));
     foot.innerHTML = r
-      ? `<b>${when}</b> · ${r.done} af ${r.total} · <b>${pct(r.rate)} %</b> <span class="arrow">→</span>`
-      : `<b>${when}</b> · Ingen mål den dag`;
+      ? `<b>${when}</b> · ${t('{a} af {b}', { a: r.done, b: r.total })} · <b>${pct(r.rate)} %</b> <span class="arrow">→</span>`
+      : `<b>${when}</b> · ${t('Ingen mål den dag')}`;
   };
 
   svg.addEventListener('pointerdown', e => { moved = false; last = idx; show(pick(e)); });
@@ -190,11 +195,11 @@ export function moodCurve(days) {
   const X = i => pl + (i * (W - pl - pr)) / Math.max(1, n - 1);
   const Y = v => pt + (1 - (v - 1) / 4) * (H - pt - pb);
   const pts = vals.map((v, i) => (v == null ? null : [X(i), Y(v)])).filter(Boolean);
-  if (pts.length < 2) return '<p class="empty mc-empty">Skriv et par refleksioner, så tegner humørkurven sig her.</p>';
+  if (pts.length < 2) return `<p class="empty mc-empty">${t('Skriv et par refleksioner, så tegner humørkurven sig her.')}</p>`;
   const line = smooth(pts);
   const dots = pts.map(([x, y]) => `<circle class="mc-dot" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="2"/>`).join('');
-  const lbl = [[5, MOODS[4]], [3, MOODS[2]], [1, MOODS[0]]].map(([v, l]) => `<line class="ch-grid" x1="${pl}" x2="${W - pr + 6}" y1="${Y(v)}" y2="${Y(v)}"/><text class="ch-lbl" x="${W}" y="${Y(v) + 3}" text-anchor="end">${l}</text>`).join('');
-  return `<svg class="mcurve" viewBox="0 0 ${W} ${H}" aria-label="Humør pr. dag">${lbl}<path class="mc-line" pathLength="1" d="${line}"/>${dots}</svg>`;
+  const lbl = [[5, MOODS[4]], [3, MOODS[2]], [1, MOODS[0]]].map(([v, l]) => `<line class="ch-grid" x1="${pl}" x2="${W - pr + 6}" y1="${Y(v)}" y2="${Y(v)}"/><text class="ch-lbl" x="${W}" y="${Y(v) + 3}" text-anchor="end">${t(l)}</text>`).join('');
+  return `<svg class="mcurve" viewBox="0 0 ${W} ${H}" aria-label="${t('Humør pr. dag')}">${lbl}<path class="mc-line" pathLength="1" d="${line}"/>${dots}</svg>`;
 }
 
 const moodDots = m => `<span class="moodots">${[1, 2, 3, 4, 5].map(i => `<i class="${i <= m ? 'on' : ''}"></i>`).join('')}</span>`;
@@ -204,10 +209,10 @@ export function futureRow(f) {
   const c = futureCount(f);
   const p = pct(c.rate);
   const line = c.task
-    ? `Daglig opgave: ${esc(c.task.title)} · ${c.done} af ${dagN(c.total)}${isDone(c.task.id, today()) ? ' · klaret i dag' : ''}`
-    : 'Mangler en daglig opgave';
+    ? `${t('Daglig opgave')}: ${esc(c.task.title)} · ${t('{a} af {b}', { a: c.done, b: dagN(c.total) })}${isDone(c.task.id, today()) ? ' · ' + t('klaret i dag') : ''}`
+    : t('Mangler en daglig opgave');
   return `<a class="frow" href="#/maal/${f.id}">
-    <div class="frow-top"><span class="label gold">${esc(f.area)}</span><span class="label">${dlText(daysLeft(f))}</span></div>
+    <div class="frow-top"><span class="label gold">${esc(t(f.area))}</span><span class="label">${dlText(daysLeft(f))}</span></div>
     <div class="frow-title">${esc(f.title)}</div>
     <div class="frow-bar"><div class="bar"><i style="width:${p}%"></i></div><b>${p} %</b></div>
     <div class="frow-next${c.task ? '' : ' need'}">${line}</div>
@@ -224,29 +229,29 @@ const jmPh = e => (e.photos?.length ? `<span class="jm-ph" style="--r:${tilt(1)}
 export function jMini(e) {
   const when = cap(relDay(fromKey(e.ts)));
   if (e.kind === 'tanke') {
-    return `<a class="jmini" href="#/journal/${e.id}"><span class="label">${when} · Tanke</span>
-      <span class="jm-main">${esc(e.text || (e.photos?.length ? 'Billede' : ''))}</span>
-      ${jmPh(e)}<b class="jm-res tag">${esc(e.tag || '')}</b></a>`;
+    return `<a class="jmini" href="#/journal/${e.id}"><span class="label">${when} · ${t('Tanke')}</span>
+      <span class="jm-main">${esc(e.text || (e.photos?.length ? t('Billede') : ''))}</span>
+      ${jmPh(e)}<b class="jm-res tag">${esc(e.tag ? t(e.tag) : '')}</b></a>`;
   }
-  return `<a class="jmini" href="#/journal/${e.id}"><span class="label">${when} · Refleksion</span>
-    <span class="jm-main">${esc(e.title || 'Uden titel')}<i>${esc(e.text || '')}</i></span>
-    ${jmPh(e)}<b class="jm-res mood">${MOODS[(e.mood || 3) - 1]}</b></a>`;
+  return `<a class="jmini" href="#/journal/${e.id}"><span class="label">${when} · ${t('Refleksion')}</span>
+    <span class="jm-main">${esc(e.title || t('Uden titel'))}<i>${esc(e.text || '')}</i></span>
+    ${jmPh(e)}<b class="jm-res mood">${t(MOODS[(e.mood || 3) - 1])}</b></a>`;
 }
 
 export function jRow(e) {
   if (e.kind === 'tanke') {
     return `<a class="jrow tanke" href="#/journal/${e.id}">
       <span class="jr-time">${hm(e.ts)}</span>
-      <span class="jr-main">${e.tag ? `<span class="tag">${esc(e.tag)}</span>` : ''}${e.text ? `<span class="jr-quote">${esc(e.text)}</span>` : ''}${phStrip(e)}</span>
+      <span class="jr-main">${e.tag ? `<span class="tag">${esc(t(e.tag))}</span>` : ''}${e.text ? `<span class="jr-quote">${esc(e.text)}</span>` : ''}${phStrip(e)}</span>
     </a>`;
   }
   const m = e.mood || 3;
   const p = principlesShare(e);
   return `<a class="jrow" href="#/journal/${e.id}">
     <span class="jr-time">${hm(e.ts)}</span>
-    <span class="jr-main"><span class="jr-title">${esc(e.title || 'Uden titel')}</span><span class="jr-sub clamp">${esc(e.text || '')}</span>
-      ${p != null && p < 1 ? (n => `<span class="jr-flag">${Math.round(p * n)} af ${n} principper</span>`)(Object.keys(e.principles).length) : ''}${phStrip(e)}</span>
-    <span class="jr-res">${moodDots(m)}<small>${MOODS[m - 1]}</small></span>
+    <span class="jr-main"><span class="jr-title">${esc(e.title || t('Uden titel'))}</span><span class="jr-sub clamp">${esc(e.text || '')}</span>
+      ${p != null && p < 1 ? (n => `<span class="jr-flag">${t('{a} af {b} principper', { a: Math.round(p * n), b: n })}</span>`)(Object.keys(e.principles).length) : ''}${phStrip(e)}</span>
+    <span class="jr-res">${moodDots(m)}<small>${t(MOODS[m - 1])}</small></span>
   </a>`;
 }
 
@@ -255,11 +260,11 @@ export function notesBlock(goalId) {
   const T = today();
   const list = notesFor(goalId);
   const noteDate = ts => { const d = fromKey(ts); return `${cap(relDay(d))} · ${hm(ts)}`; };
-  return `${sh('Noter')}
+  return `${sh(t('Noter'))}
   <form class="card composer" data-form="note" data-g="${goalId}">
-    <textarea name="t" rows="2" placeholder="Skriv til målet …"></textarea>
-    <div class="composer-foot"><span class="label">${cap(dayName(T))} · ${longDate(T)}</span><button class="btn btn-dark sm" type="submit">Gem note</button></div>
+    <textarea name="t" rows="2" placeholder="${t('Skriv til målet …')}"></textarea>
+    <div class="composer-foot"><span class="label">${cap(dayName(T))} · ${longDate(T)}</span><button class="btn btn-dark sm" type="submit">${t('Gem note')}</button></div>
   </form>
-  <div class="notes">${list.length ? list.map(n => `<article class="note"><span class="label">${noteDate(n.ts)}</span><p>${esc(n.text)}</p></article>`).join('') : '<p class="empty">Ingen noter endnu. Skriv den første.</p>'}</div>`;
+  <div class="notes">${list.length ? list.map(n => `<article class="note"><span class="label">${noteDate(n.ts)}</span><p>${esc(n.text)}</p></article>`).join('') : `<p class="empty">${t('Ingen noter endnu. Skriv den første.')}</p>`}</div>`;
 }
 

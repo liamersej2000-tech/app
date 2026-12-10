@@ -2,6 +2,7 @@
 // så der er plads til mange. En indførsel gemmer kun { id, w, h } pr. billede.
 // Hvert billede gemmes to gange: i fuld størrelse (højst 1600 px) og som lille udgave til lister.
 import { esc, icon, uid } from './util.js';
+import { t } from './i18n.js';
 
 const DB = 'app2-photos';
 const ST = 'p';
@@ -33,7 +34,7 @@ function loadImage(file) {
     const u = URL.createObjectURL(file);
     const img = new Image();
     img.onload = () => { res(img); setTimeout(() => URL.revokeObjectURL(u), 0); };
-    img.onerror = () => { URL.revokeObjectURL(u); rej(new Error('Billedet kunne ikke læses.')); };
+    img.onerror = () => { URL.revokeObjectURL(u); rej(new Error(t('Billedet kunne ikke læses.'))); };
     img.src = u;
   });
 }
@@ -53,7 +54,7 @@ function shrink(img, max, q) {
 }
 
 export async function addPhoto(file) {
-  if (!file.type.startsWith('image/')) throw new Error('Det er ikke et billede.');
+  if (!file.type.startsWith('image/')) throw new Error(t('Det er ikke et billede.'));
   const img = await loadImage(file);
   const full = await shrink(img, FULL, 0.84);
   const thumb = await shrink(img, THUMB, 0.8);
@@ -133,11 +134,11 @@ export function openViewer(list, start = 0, caption = '') {
   vw.className = 'viewer';
   vw.setAttribute('role', 'dialog');
   vw.setAttribute('aria-modal', 'true');
-  vw.setAttribute('aria-label', 'Billede');
+  vw.setAttribute('aria-label', t('Billede'));
   vw.innerHTML = `<div class="vw-scrim" data-vw="close"></div>
-    <button class="iconbtn vw-close" data-vw="close" aria-label="Luk">${icon('close')}</button>
+    <button class="iconbtn vw-close" data-vw="close" aria-label="${t('Luk')}">${icon('close')}</button>
     <figure class="vw-print"><img alt=""><figcaption><span class="label">${esc(caption)}</span><span class="label vw-n"></span></figcaption></figure>
-    ${list.length > 1 ? `<button class="iconbtn vw-nav prev" data-vw="prev" aria-label="Forrige">${icon('back')}</button><button class="iconbtn vw-nav next" data-vw="next" aria-label="Næste">${icon('chev')}</button>` : ''}`;
+    ${list.length > 1 ? `<button class="iconbtn vw-nav prev" data-vw="prev" aria-label="${t('Forrige')}">${icon('back')}</button><button class="iconbtn vw-nav next" data-vw="next" aria-label="${t('Næste')}">${icon('chev')}</button>` : ''}`;
   document.body.appendChild(vw);
   const img = vw.querySelector('img');
   const n = vw.querySelector('.vw-n');
@@ -145,7 +146,7 @@ export function openViewer(list, start = 0, caption = '') {
     const p = list[i];
     vw.querySelector('.vw-print').style.setProperty('--ar', `${p.w}/${p.h}`);
     img.classList.remove('in');
-    n.textContent = list.length > 1 ? `${i + 1} af ${list.length}` : '';
+    n.textContent = list.length > 1 ? t('{a} af {b}', { a: i + 1, b: list.length }) : '';
     const u = await url(p.id, false);
     if (list[i] !== p) return;
     img.onload = () => img.classList.add('in');

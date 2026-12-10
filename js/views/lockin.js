@@ -6,6 +6,7 @@ import {
   lockNow, lockLeft, lockStart, lockEnd, focusSince,
 } from '../store.js';
 import { phead, sh, checkRow, spiral, petals } from '../comp.js';
+import { t, tn } from '../i18n.js';
 
 const MIN = 1, MAX = 300; // du vælger selv: fra 1 minut til 5 timer
 let opts = [];        // valgmuligheder på vælg-siden
@@ -23,10 +24,10 @@ export const cls = () => (lockNow() || landed ? 'is-lock' : 'is-editor');
 function choices(q) {
   const T = today();
   const out = [];
-  for (const g of dailyActive(T)) if (!isDone(g.id, T)) out.push({ goal: g.id, ms: null, title: g.title, meta: 'Dagligt mål' });
+  for (const g of dailyActive(T)) if (!isDone(g.id, T)) out.push({ goal: g.id, ms: null, title: g.title, meta: t('Dagligt mål') });
   for (const f of futureActive()) {
     const m = f.milestones.find(x => !x.done);
-    out.push(m ? { goal: f.id, ms: m.id, title: m.text, meta: f.title } : { goal: f.id, ms: null, title: f.title, meta: 'Fremtidigt mål' });
+    out.push(m ? { goal: f.id, ms: m.id, title: m.text, meta: f.title } : { goal: f.id, ms: null, title: f.title, meta: t('Fremtidigt mål') });
   }
   // Kom man fra et bestemt mål, står det øverst (også hvis det allerede er klaret i dag)
   const g = q.get('g');
@@ -37,7 +38,7 @@ function choices(q) {
     if (i < 0) {
       const goal = findGoal(g);
       const m = ms && goal?.milestones?.find(x => x.id === ms);
-      if (goal) out.unshift({ goal: g, ms: m ? ms : null, title: m ? m.text : goal.title, meta: m ? goal.title : g.startsWith('f') ? 'Fremtidigt mål' : 'Dagligt mål' });
+      if (goal) out.unshift({ goal: g, ms: m ? ms : null, title: m ? m.text : goal.title, meta: m ? goal.title : g.startsWith('f') ? t('Fremtidigt mål') : t('Dagligt mål') });
     }
   }
   return out;
@@ -56,6 +57,7 @@ const clock = ms => {
   return h ? `${h}:${pad(m)}:${pad(s % 60)}` : `${m}:${pad(s % 60)}`;
 };
 const endAt = l => hm(localISO(new Date(l.start + l.mins * 60000)));
+const minWord = n => (n === 1 ? t('minut') : t('minutter'));
 
 // ── Vælg ──────────────────────────────────────────────────
 function setup(q, enter) {
@@ -73,29 +75,29 @@ function setup(q, enter) {
   </button>`;
 
   return `
-${phead('Lock in', back)}
-<h1 class="title">Lock <span class="dim">in</span></h1>
-<p class="sub">Én ting. Ingen støj.</p>
-${week ? `<p class="lk-sum"><span class="label">I dag · ${today1 ? fmtMins(today1) : '0 min'}</span><span class="label">7 dage · ${fmtMins(week)}</span></p>` : ''}
+${phead(t('Lock in'), back)}
+<h1 class="title">${t('Lock <span class="dim">in</span>')}</h1>
+<p class="sub">${t('Én ting. Ingen støj.')}</p>
+${week ? `<p class="lk-sum"><span class="label">${t('I dag')} · ${fmtMins(today1)}</span><span class="label">${t('7 dage')} · ${fmtMins(week)}</span></p>` : ''}
 
-${sh('Hvad vil du fokusere på?')}
+${sh(t('Hvad vil du fokusere på?'))}
 <div class="card list lk-list">
   ${opts.map(row).join('')}
   <label class="pick custom${pick?.custom ? ' on' : ''}">
     <span class="dot"></span>
-    <input data-lk="custom" value="${esc(custom)}" placeholder="Noget andet …" maxlength="80" autocomplete="off" enterkeyhint="go">
+    <input data-lk="custom" value="${esc(custom)}" placeholder="${t('Noget andet …')}" maxlength="80" autocomplete="off" enterkeyhint="go">
   </label>
 </div>
 
-${sh('Hvor længe?')}
+${sh(t('Hvor længe?'))}
 <div class="lk-dur">
-  <button class="lk-step" data-act="lkstep" data-d="-1" aria-label="Kortere">${icon('minus')}</button>
-  <label class="lk-val"><input type="number" inputmode="numeric" data-lk="mins" min="${MIN}" max="${MAX}" value="${mins}" aria-label="Minutter" enterkeyhint="go"><span class="label">${mins === 1 ? 'minut' : 'minutter'}</span></label>
-  <button class="lk-step" data-act="lkstep" data-d="1" aria-label="Længere">${icon('plus')}</button>
+  <button class="lk-step" data-act="lkstep" data-d="-1" aria-label="${t('Kortere')}">${icon('minus')}</button>
+  <label class="lk-val"><input type="number" inputmode="numeric" data-lk="mins" min="${MIN}" max="${MAX}" value="${mins}" aria-label="${t('Minutter')}" enterkeyhint="go"><span class="label">${minWord(mins)}</span></label>
+  <button class="lk-step" data-act="lkstep" data-d="1" aria-label="${t('Længere')}">${icon('plus')}</button>
 </div>
 
-<p class="lk-note">Helt valgfrit. Et flueben tæller lige så meget.</p>
-<div class="savebar"><button class="btn btn-dark btn-block" data-act="lkgo">${icon('lock')}Lock in</button></div>`;
+<p class="lk-note">${t('Helt valgfrit. Et flueben tæller lige så meget.')}</p>
+<div class="savebar"><button class="btn btn-dark btn-block" data-act="lkgo">${icon('lock')}${t('Lock in')}</button></div>`;
 }
 
 // ── Kører ─────────────────────────────────────────────────
@@ -120,19 +122,19 @@ function dial(l, left) {
 function running(l) {
   const left = lockLeft(l);
   const g = l.goal && findGoal(l.goal);
-  const meta = l.ms ? `Delmål · ${esc(g?.title || '')}` : g ? (l.goal.startsWith('f') ? 'Fremtidigt mål' : 'Dagligt mål') : '';
+  const meta = l.ms ? `${t('Delmål')} · ${esc(g?.title || '')}` : g ? (l.goal.startsWith('f') ? t('Fremtidigt mål') : t('Dagligt mål')) : '';
   const foot = asking
-    ? `<p class="lk-ask">Der er ${fmtMins(Math.max(1, Math.ceil(left / 60000)))} tilbage. Vil du stoppe?</p>
-       <div class="lk-row"><button class="btn btn-ghost" data-act="lkyes">Stop</button><button class="btn btn-dark" data-act="lkno">Fortsæt</button></div>`
-    : `<button class="btn btn-ghost btn-block" data-act="lkstop">Stop</button>`;
+    ? `<p class="lk-ask">${t('Der er {x} tilbage. Vil du stoppe?', { x: fmtMins(Math.max(1, Math.ceil(left / 60000))) })}</p>
+       <div class="lk-row"><button class="btn btn-ghost" data-act="lkyes">${t('Stop')}</button><button class="btn btn-dark" data-act="lkno">${t('Fortsæt')}</button></div>`
+    : `<button class="btn btn-ghost btn-block" data-act="lkstop">${t('Stop')}</button>`;
   return `<div class="lock run">
   ${spiral(560, 'lk-spiral')}
   <div class="lk-in">
-    <span class="label gold">Lock in</span>
+    <span class="label gold">${t('Lock in')}</span>
     <h1 class="lk-title">${esc(l.title)}</h1>
     ${meta ? `<span class="label">${meta}</span>` : ''}
     <div class="lk-dial">${dial(l, left)}
-      <div class="lk-time"><b class="num${l.mins >= 60 ? ' long' : ''}" data-lk="t">${clock(left)}</b><span class="label">Slut kl. ${endAt(l)}</span></div>
+      <div class="lk-time"><b class="num${l.mins >= 60 ? ' long' : ''}" data-lk="t">${clock(left)}</b><span class="label">${t('Slut kl. {x}', { x: endAt(l) })}</span></div>
     </div>
   </div>
   <div class="lk-foot">${foot}</div>
@@ -161,23 +163,23 @@ function landing(s) {
   let check = '';
   if (g && s.ms) {
     const m = g.milestones?.find(x => x.id === s.ms);
-    if (m) check = checkRow({ done: m.done, just: ui.just === m.id, act: 'ms', data: { goal: g.id, id: m.id }, title: m.done ? 'Delmålet er klaret' : 'Sæt flueben ved delmålet', cls: 'bigtask nostrike' });
+    if (m) check = checkRow({ done: m.done, just: ui.just === m.id, act: 'ms', data: { goal: g.id, id: m.id }, title: m.done ? t('Delmålet er klaret') : t('Sæt flueben ved delmålet'), cls: 'bigtask nostrike' });
   } else if (g && !g.milestones && g.days.includes(T.getDay())) {
     const done = isDone(g.id, T);
-    check = checkRow({ done, just: ui.just === g.id, act: 'toggle', data: { id: g.id, day: key(T) }, title: done ? 'Klaret i dag' : 'Markér som klaret i dag', cls: 'bigtask nostrike' });
+    check = checkRow({ done, just: ui.just === g.id, act: 'toggle', data: { id: g.id, day: key(T) }, title: done ? t('Klaret i dag') : t('Markér som klaret i dag'), cls: 'bigtask nostrike' });
   }
   return `<div class="lock land">
   ${petals(7, 5)}
   <div class="lk-in">
-    <span class="label gold">${s.full ? 'Landet' : 'Stoppet'}</span>
-    <b class="num xxl">${s.mins}<small>min</small></b>
+    <span class="label gold">${s.full ? t('Landet') : t('Stoppet')}</span>
+    <b class="num xxl">${s.mins}<small>${t('min')}</small></b>
     <h1 class="lk-title">${esc(s.title)}</h1>
-    <p class="sub">${s.full ? 'Hele vejen. Godt gået.' : 'Stoppet før tid. Det tæller stadig.'}</p>
+    <p class="sub">${s.full ? t('Hele vejen. Godt gået.') : t('Stoppet før tid. Det tæller stadig.')}</p>
     ${check ? `<div class="lk-check">${check}</div>` : ''}
   </div>
   <div class="lk-foot">
-    <a class="btn btn-dark btn-block" href="#/">Til forsiden</a>
-    <button class="linkbtn" data-act="lkagain">Ny lock in</button>
+    <a class="btn btn-dark btn-block" href="#/">${t('Til forsiden')}</a>
+    <button class="linkbtn" data-act="lkagain">${t('Ny lock in')}</button>
   </div>
 </div>`;
 }
@@ -213,7 +215,7 @@ export function bind(root) {
       const n = parseInt(e.target.value, 10);
       if (n >= MIN) mins = Math.min(MAX, n);
       const lbl = e.target.nextElementSibling;
-      if (lbl) lbl.textContent = n === 1 ? 'minut' : 'minutter';
+      if (lbl) lbl.textContent = minWord(n);
       return;
     }
     if (k !== 'custom') return;
@@ -261,7 +263,7 @@ export const acts = {
   lkstep(el) {
     mins = step(mins, +el.dataset.d);
     const mi = document.querySelector('[data-lk="mins"]');
-    if (mi) { mi.value = mins; mi.nextElementSibling.textContent = mins === 1 ? 'minut' : 'minutter'; }
+    if (mi) { mi.value = mins; mi.nextElementSibling.textContent = minWord(mins); }
   },
   lkgo() {
     const title = pick?.custom ? custom.trim() : pick?.title;

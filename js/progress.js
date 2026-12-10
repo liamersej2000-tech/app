@@ -2,12 +2,13 @@
 // Begge bygger på de daglige mål pr. dag. Tryk på en dag: se den. Tryk igen: åbn den i kalenderen.
 import { esc, icon, key, cap, relDay, pct, today, addDays } from './util.js';
 import { st, series, dayRate, daysSinceStart, setting, setSetting, hooks } from './store.js';
-import { chart, bindChart } from './comp.js';
+import { chart, bindChart, periodSeg } from './comp.js';
+import { t, N_ } from './i18n.js';
 
 export const VIEWS = [
-  ['graf', 'Graf', 'chart'],
-  ['ringe', 'Ringe', 'rings'],
-  ['sti', 'Sti', 'mountain'],
+  ['graf', N_('Graf'), 'chart'],
+  ['ringe', N_('Ringe'), 'rings'],
+  ['sti', N_('Sti'), 'mountain'],
 ];
 const W = 320, H = 200;
 
@@ -79,7 +80,7 @@ function trail(days) {
       ${steps}
       <path class="pv-peak" d="M232 24v-16l10 4.5l-10 4.5"/>
       ${me ? `<g class="pv-me" style="--dl:${anim ? 1.25 : 0}s"><circle cx="${f1(me.x)}" cy="${f1(me.y)}" r="7" class="pv-halo"/><circle cx="${f1(me.x)}" cy="${f1(me.y)}" r="4.2"/></g>` : ''}`,
-    foot: n < 3 ? 'Stien begynder, når du har brugt appen et par dage.' : `Du er nået <b>${pct(reached)} %</b> op · toppen er hver dag klaret`,
+    foot: n < 3 ? t('Stien begynder, når du har brugt appen et par dage.') : t('Du er nået <b>{p} %</b> op · toppen er hver dag klaret', { p: pct(reached) }),
   };
 }
 
@@ -101,9 +102,9 @@ function ringsCard() {
   const monday = addDays(T, -((T.getDay() + 6) % 7));
   const first = new Date(T.getFullYear(), T.getMonth(), 1);
   const rows = [
-    ['dag', 'I dag', periodSum(T), '#/daglige', 'var(--pink)'],
-    ['uge', 'Denne uge', periodSum(monday), `#/kalender?dag=${key(T)}`, 'var(--gold-2)'],
-    ['maaned', 'Denne måned', periodSum(first), `#/kalender?dag=${key(T)}`, 'var(--ink-2)'],
+    ['dag', t('I dag'), periodSum(T), '#/daglige', 'var(--pink)'],
+    ['uge', t('Denne uge'), periodSum(monday), `#/kalender?dag=${key(T)}`, 'var(--gold-2)'],
+    ['maaned', t('Denne måned'), periodSum(first), `#/kalender?dag=${key(T)}`, 'var(--ink-2)'],
   ];
   const C = 80, R = [66, 49, 32], SW = 12;
   const rings = rows.map(([k, , s, , c], i) => {
@@ -116,14 +117,14 @@ function ringsCard() {
       <i style="background:${c}"></i>
       <span class="rg-name">${name}</span>
       <b class="num">${s.total ? pct(s.rate) : '–'}<small>%</small></b>
-      <span class="rg-sub">${s.total ? `${s.done} af ${s.total} mål` : 'Ingen mål endnu'}</span>
+      <span class="rg-sub">${s.total ? t('{a} af {b} mål', { a: s.done, b: s.total }) : t('Ingen mål endnu')}</span>
     </a>`).join('');
-  const t = rows[0][2];
-  const foot = !t.total ? 'Ringene fyldes, når du sætter flueben.'
-    : t.rate === 1 ? '<b>Dagens ring er lukket.</b> Alt klaret i dag.'
-    : `Klar ${t.total - t.done} mål mere for at lukke dagens ring.`;
+  const td = rows[0][2];
+  const foot = !td.total ? t('Ringene fyldes, når du sætter flueben.')
+    : td.rate === 1 ? t('<b>Dagens ring er lukket.</b> Alt klaret i dag.')
+    : t('Klar {n} mål mere for at lukke dagens ring.', { n: td.total - td.done });
   return `<div class="rg${anim ? ' anim' : ''}">
-    <svg class="rg-svg" viewBox="0 0 160 160" role="img" aria-label="Tre ringe: i dag ${pct(rows[0][2].rate)} %, denne uge ${pct(rows[1][2].rate)} %, denne måned ${pct(rows[2][2].rate)} %.">${rings}</svg>
+    <svg class="rg-svg" viewBox="0 0 160 160" role="img" aria-label="${t('Tre ringe: i dag {a} %, denne uge {b} %, denne måned {c} %.', { a: pct(rows[0][2].rate), b: pct(rows[1][2].rate), c: pct(rows[2][2].rate) })}">${rings}</svg>
     <div class="rg-legend">${legend}</div>
   </div>
   <p class="ch-foot">${foot}</p>`;
@@ -133,17 +134,17 @@ function ringsCard() {
 export function progressCard(range) {
   const saved = setting('layout.progress');
   const view = VIEWS.some(v => v[0] === saved) ? saved : 'graf';
-  const tabs = `<div class="pv-tabs" role="tablist">${VIEWS.map(([k, l, ic]) => `<button class="${view === k ? 'on' : ''}" data-act="pview" data-v="${k}" role="tab" aria-selected="${view === k}">${pvIcon(ic)}<span>${l}</span></button>`).join('')}</div>`;
+  const tabs = `<div class="pv-tabs" role="tablist">${VIEWS.map(([k, l, ic]) => `<button class="${view === k ? 'on' : ''}" data-act="pview" data-v="${k}" role="tab" aria-selected="${view === k}">${pvIcon(ic)}<span>${t(l)}</span></button>`).join('')}</div>`;
   if (view === 'graf') { picks = []; anim = false; return chart(range) + tabs; }
   if (view === 'ringe') { picks = []; const h = ringsCard() + tabs; anim = false; return h; }
 
   const days = daysData(range);
   const past = days.filter(d => !d.today && !d.before && d.v != null);
   const avg = past.length ? past.reduce((s, d) => s + d.v, 0) / past.length : null;
-  const seg = [[7, '1 uge'], [30, '1 måned'], ['alt', 'Alt']].map(([v, l]) => `<button class="${range === v ? 'on' : ''}" data-act="range" data-n="${v}">${l}</button>`).join('');
+  const seg = periodSeg(range, 'range', 'n');
   const out = trail(days);
-  const html = `<div class="ch-head"><div><b class="num">${pct(avg)}<small>%</small></b><span class="label">Snit pr. dag</span></div><div class="seg">${seg}</div></div>
-  <svg class="pv pv-${view}${anim ? ' anim' : ''}" viewBox="0 0 ${W} ${H}" role="img" aria-label="Hver dag er et skridt op ad bjerget. Tryk på et for at se dagen.">${out.svg}<circle class="pv-sel" r="0"/></svg>
+  const html = `<div class="ch-head"><div><b class="num">${pct(avg)}<small>%</small></b><span class="label">${t('Snit pr. dag')}</span></div><div class="seg">${seg}</div></div>
+  <svg class="pv pv-${view}${anim ? ' anim' : ''}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${t('Hver dag er et skridt op ad bjerget. Tryk på et for at se dagen.')}">${out.svg}<circle class="pv-sel" r="0"/></svg>
   <p class="ch-foot" data-foot data-def="${esc(out.foot)}">${out.foot}</p>${tabs}`;
   anim = false;
   return html;
@@ -176,10 +177,10 @@ export function bindProgress(root) {
     if (cur === p) { if (p.k) location.hash = `#/kalender?dag=${p.k}`; return; } // anden gang: åbn
     cur = p;
     sel.setAttribute('cx', p.x); sel.setAttribute('cy', p.y); sel.setAttribute('r', 6.5);
-    if (p.kind === 'peak') { foot.innerHTML = 'Toppen: hver eneste dag i perioden klaret'; return; }
+    if (p.kind === 'peak') { foot.innerHTML = t('Toppen: hver eneste dag i perioden klaret'); return; }
     const r = dayRate(p.d);
     const when = cap(relDay(p.d));
-    foot.innerHTML = r ? `<b>${when}</b> · ${r.done} af ${r.total} · <b>${pct(r.rate)} %</b>${p.ms ? ' · delmål nået' : ''} <span class="arrow">→</span>` : `<b>${when}</b> · Ingen mål den dag`;
+    foot.innerHTML = r ? `<b>${when}</b> · ${t('{a} af {b}', { a: r.done, b: r.total })} · <b>${pct(r.rate)} %</b>${p.ms ? ' · ' + t('delmål nået') : ''} <span class="arrow">→</span>` : `<b>${when}</b> · ${t('Ingen mål den dag')}`;
   });
   foot.addEventListener('click', () => { if (cur?.k) location.hash = `#/kalender?dag=${cur.k}`; });
 }

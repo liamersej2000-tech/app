@@ -2,7 +2,7 @@
 import { $, $$, esc, icon, fromKey, today, addDays, key } from './util.js';
 import { AREAS } from './lists.js';
 import {
-  load, reset, st, ui, hooks, setting, photoIds, daysSinceStart, toggleDaily, toggleMs, addDaily, addFuture, addMs, addNote,
+  load, reset, st, ui, hooks, setting, setSetting, photoIds, daysSinceStart, toggleDaily, toggleMs, addDaily, addFuture, addMs, addNote,
   toggleWday, archiveGoal, findGoal, linkTask, completeFuture, isFresh,
 } from './store.js';
 import * as home from './views/home.js';
@@ -20,13 +20,16 @@ import * as settings from './views/settings.js';
 import * as calendar from './views/calendar.js';
 import { hydrate, cleanup, closeViewer } from './photos.js';
 import { setView } from './progress.js';
+import { t, setLang, getLang } from './i18n.js';
 
 const view = $('#view');
 const nav = $('#nav');
 const sheetEl = $('#sheet');
 let cur = null;
+let navLang = null;
 
 const routes = [
+  // (sprogsiden ligger under indstillinger: #/indstillinger/sprog)
   { re: /^\/?$/, v: home, nav: 'home' },
   { re: /^\/velkomst$/, v: welcome, nav: null },
   { re: /^\/daglige$/, v: daily, nav: 'daily' },
@@ -42,12 +45,17 @@ const routes = [
   { re: /^\/kalender$/, v: calendar, nav: 'stats' },
 ];
 
-nav.innerHTML = `
-  <a href="#/" data-nav="home">${icon('home')}<span>Forside</span></a>
-  <a href="#/daglige" data-nav="daily">${icon('daily')}<span>Daglige</span></a>
-  <button class="plus" data-act="sheet" data-sheet="add" aria-label="Tilføj">${icon('plus')}</button>
-  <a href="#/fremtidige" data-nav="future">${icon('target')}<span>Mål</span></a>
-  <a href="#/journal" data-nav="journal">${icon('book')}<span>Journal</span></a>`;
+// Menuen nederst bygges igen, når sproget skifter
+function buildNav() {
+  navLang = getLang();
+  nav.setAttribute('aria-label', t('Hovedmenu'));
+  nav.innerHTML = `
+  <a href="#/" data-nav="home">${icon('home')}<span>${t('Forside')}</span></a>
+  <a href="#/daglige" data-nav="daily">${icon('daily')}<span>${t('Daglige')}</span></a>
+  <button class="plus" data-act="sheet" data-sheet="add" aria-label="${t('Tilføj')}">${icon('plus')}</button>
+  <a href="#/fremtidige" data-nav="future">${icon('target')}<span>${t('Mål')}</span></a>
+  <a href="#/journal" data-nav="journal">${icon('book')}<span>${t('Journal')}</span></a>`;
+}
 
 // ── Sider ─────────────────────────────────────────────────
 function parse() {
@@ -91,6 +99,7 @@ function draw(enter) {
   r.v.bind?.(view, { m, q, enter });
   hydrate(view); // billeder fra journalen hentes ind, når siden er tegnet
   const n = typeof r.nav === 'function' ? r.nav(m) : r.nav;
+  if (navLang !== getLang()) buildNav();
   nav.hidden = !n;
   $$('[data-nav]', nav).forEach(a => a.classList.toggle('on', a.dataset.nav === n));
   $$('textarea', view).forEach(autosize);
@@ -117,6 +126,13 @@ function applyTheme(t) {
 export function refresh() { if (cur) draw(false); }
 hooks.refresh = refresh;
 hooks.enter = () => { if (cur) draw(true); }; // tegn igen med indgang (fx når en Lock in starter eller lander)
+// Skift sprog: hent ordbogen, gem valget og tegn siden igen
+hooks.setLang = async code => {
+  const c = await setLang(code);
+  setSetting('lang', c);
+  refresh();
+  return c;
+};
 
 function autosize(t) { t.style.height = 'auto'; t.style.height = t.scrollHeight + 'px'; }
 document.addEventListener('input', e => { if (e.target.tagName === 'TEXTAREA') autosize(e.target); });
@@ -184,27 +200,27 @@ const acts = {
     const g = findGoal(el.dataset.g);
     if (!g) return;
     const linked = g.milestones ? findGoal(g.task) : g.for ? findGoal(g.for) : null;
-    const extra = linked && !linked.archived ? (g.milestones ? ` Den daglige opgave "${linked.title}" bliver også arkiveret.` : ` Det fremtidige mål "${linked.title}" mister sin daglige opgave.`) : '';
-    if (!confirm(`Arkivér "${g.title}"? Det forsvinder fra listerne.${extra}`)) return;
+    const extra = linked && !linked.archived ? ' ' + (g.milestones ? t('Den daglige opgave "{x}" bliver også arkiveret.', { x: linked.title }) : t('Det fremtidige mål "{x}" mister sin daglige opgave.', { x: linked.title })) : '';
+    if (!confirm(t('Arkivér "{x}"? Det forsvinder fra listerne.', { x: g.title }) + extra)) return;
     archiveGoal(g.id);
     location.hash = g.id.startsWith('f') ? '#/fremtidige' : '#/daglige';
   },
   // Brug et dagligt mål, du allerede har, som målets daglige opgave
   linktask(el) {
     const g = linkTask(el.dataset.g, { id: el.dataset.d });
-    if (g) hooks.toast?.(`"${g.title}" tæller nu på målet`);
+    if (g) hooks.toast?.(t('"{x}" tæller nu på målet', { x: g.title }));
     refresh();
   },
   reached(el) {
     const f = findGoal(el.dataset.g);
-    if (!f || !confirm(`Er du nået "${f.title}"? Målet og dets daglige opgave flyttes ud af listerne, men alt er gemt.`)) return;
+    if (!f || !confirm(t('Er du nået "{x}"? Målet og dets daglige opgave flyttes ud af listerne, men alt er gemt.', { x: f.title }))) return;
     completeFuture(f.id);
     burst(el); buzz();
-    hooks.toast?.('Tillykke. Målet er nået.');
+    hooks.toast?.(t('Tillykke. Målet er nået.'));
     setTimeout(() => { location.hash = '#/fremtidige'; }, 650);
   },
   resetdata() {
-    if (!confirm('Nulstil til eksempeldata? Alt, du har skrevet, bliver erstattet.')) return;
+    if (!confirm(t('Nulstil til eksempeldata? Alt, du har skrevet, bliver erstattet.'))) return;
     reset();
     closeSheet(true);
     if (location.hash === '#/' || location.hash === '') refresh(); else location.hash = '#/';
@@ -268,7 +284,7 @@ const forms = {
     const t = f.elements.t.value.trim();
     if (!t) return;
     const g = linkTask(f.dataset.g, { title: t });
-    if (g) { ui.just = null; hooks.toast?.(`"${g.title}" er nu en daglig opgave`); }
+    if (g) { ui.just = null; hooks.toast?.(t('"{x}" er nu en daglig opgave', { x: g.title })); }
     refresh();
   },
   'add-ms'(f) { const t = f.elements.t.value.trim(); if (!t) return; addMs(f.dataset.g, t); refresh(); },
@@ -286,36 +302,36 @@ const opt = (attrs, ic, title, sub) => `<button class="opt" ${attrs}>${icon(ic)}
 const radio = (name, v, label, on) => `<label class="chip"><input type="radio" name="${name}" value="${esc(v)}"${on ? ' checked' : ''}><span>${esc(label)}</span></label>`;
 
 const sheets = {
-  add: () => `<p class="label center">Tilføj</p><div class="opts">
-    ${opt('data-act="go" data-to="#/journal/ny?type=dag"', 'book', 'Ny refleksion', 'Hvordan var dagen?')}
-    ${opt('data-act="go" data-to="#/journal/ny?type=tanke"', 'spark', 'Ny tanke', 'Skriv det ned, før det forsvinder')}
-    ${opt('data-act="sheet" data-sheet="new-daily"', 'daily', 'Nyt dagligt mål', 'Noget du gør hver dag')}
-    ${opt('data-act="sheet" data-sheet="new-future"', 'target', 'Nyt fremtidigt mål', 'Noget du bygger hen imod')}
+  add: () => `<p class="label center">${t('Tilføj')}</p><div class="opts">
+    ${opt('data-act="go" data-to="#/journal/ny?type=dag"', 'book', t('Ny refleksion'), t('Hvordan var dagen?'))}
+    ${opt('data-act="go" data-to="#/journal/ny?type=tanke"', 'spark', t('Ny tanke'), t('Skriv det ned, før det forsvinder'))}
+    ${opt('data-act="sheet" data-sheet="new-daily"', 'daily', t('Nyt dagligt mål'), t('Noget du gør hver dag'))}
+    ${opt('data-act="sheet" data-sheet="new-future"', 'target', t('Nyt fremtidigt mål'), t('Noget du bygger hen imod'))}
   </div>`,
-  'new-daily': () => `<p class="label center">Nyt dagligt mål</p>
+  'new-daily': () => `<p class="label center">${t('Nyt dagligt mål')}</p>
   <form class="sform" data-form="new-daily" autocomplete="off">
-    <label class="field"><span class="label">Mål</span><input name="title" placeholder="Fx. Meditere 10 min" maxlength="80" data-autofocus></label>
-    <label class="field"><span class="label">Beskrivelse</span><input name="note" placeholder="Valgfrit"></label>
-    <div class="field"><span class="label">Hvornår</span><div class="chips">${radio('days', 'all', 'Hver dag', true)}${radio('days', 'wk', 'Hverdage')}${radio('days', 'we', 'Weekend')}</div></div>
-    <button class="btn btn-dark btn-block" type="submit">Opret mål</button>
+    <label class="field"><span class="label">${t('Mål')}</span><input name="title" placeholder="${t('Fx. Meditere 10 min')}" maxlength="80" data-autofocus></label>
+    <label class="field"><span class="label">${t('Beskrivelse')}</span><input name="note" placeholder="${t('Valgfrit')}"></label>
+    <div class="field"><span class="label">${t('Hvornår')}</span><div class="chips">${radio('days', 'all', t('Hver dag'), true)}${radio('days', 'wk', t('Hverdage'))}${radio('days', 'we', t('Weekend'))}</div></div>
+    <button class="btn btn-dark btn-block" type="submit">${t('Opret mål')}</button>
   </form>`,
-  'new-future': () => `<p class="label center">Nyt fremtidigt mål</p>
+  'new-future': () => `<p class="label center">${t('Nyt fremtidigt mål')}</p>
   <form class="sform" data-form="new-future" autocomplete="off">
-    <label class="field"><span class="label">Mål</span><input name="title" placeholder="Fx. Løbe 10 km under 50 min" maxlength="90" data-autofocus></label>
-    <label class="field task-field"><span class="label">Daglig opgave</span><input name="task" placeholder="Fx. Løbe eller gå 20 min" maxlength="80" enterkeyhint="next"><span class="field-hint">Det, du gør hver dag for at komme tættere på. Den kommer på dine daglige mål, og målets procent er, hvor mange dage du har lavet den.</span></label>
-    <label class="field"><span class="label">Hvorfor</span><textarea name="why" rows="2" placeholder="Hvorfor er det vigtigt for dig?"></textarea></label>
-    <div class="field"><span class="label">Område</span><div class="chips">${AREAS.map((a, i) => radio('area', a, a, i === 0)).join('')}</div></div>
-    <label class="field"><span class="label">Deadline</span><input type="date" name="deadline" value="${key(addDays(today(), 90))}"></label>
-    <label class="field"><span class="label">Delmål · valgfrit, ét pr. linje</span><textarea name="ms" rows="3" placeholder="Første skridt&#10;Andet skridt"></textarea></label>
-    <button class="btn btn-dark btn-block" type="submit">Opret mål</button>
+    <label class="field"><span class="label">${t('Mål')}</span><input name="title" placeholder="${t('Fx. Løbe 10 km under 50 min')}" maxlength="90" data-autofocus></label>
+    <label class="field task-field"><span class="label">${t('Daglig opgave')}</span><input name="task" placeholder="${t('Fx. Løbe eller gå 20 min')}" maxlength="80" enterkeyhint="next"><span class="field-hint">${t('Det, du gør hver dag for at komme tættere på. Den kommer på dine daglige mål, og målets procent er, hvor mange dage du har lavet den.')}</span></label>
+    <label class="field"><span class="label">${t('Hvorfor')}</span><textarea name="why" rows="2" placeholder="${t('Hvorfor er det vigtigt for dig?')}"></textarea></label>
+    <div class="field"><span class="label">${t('Område')}</span><div class="chips">${AREAS.map((a, i) => radio('area', a, t(a), i === 0)).join('')}</div></div>
+    <label class="field"><span class="label">${t('Deadline')}</span><input type="date" name="deadline" value="${key(addDays(today(), 90))}"></label>
+    <label class="field"><span class="label">${t('Delmål · valgfrit, ét pr. linje')}</span><textarea name="ms" rows="3" placeholder="${t('Første skridt')}&#10;${t('Andet skridt')}"></textarea></label>
+    <button class="btn btn-dark btn-block" type="submit">${t('Opret mål')}</button>
   </form>`,
-  menu: () => `<div class="me"><span class="avatar lg">${esc(st().user.name[0])}</span><div><b>${esc(st().user.name)}</b><span class="label">Dag ${daysSinceStart()}</span></div></div>
+  menu: () => `<div class="me"><span class="avatar lg">${esc(st().user.name[0])}</span><div><b>${esc(st().user.name)}</b><span class="label">${t('Dag {n}', { n: daysSinceStart() })}</span></div></div>
   ${st().user.why ? `<p class="me-why">“${esc(st().user.why)}”</p>` : ''}
   <div class="opts">
-    ${opt('data-act="go" data-to="#/principper"', 'spark', 'Mine principper', 'Det, du vil leve efter')}
-    ${opt('data-act="go" data-to="#/velkomst"', 'home', 'Vis velkomsten', 'Den korte intro, når appen åbner')}
-    ${opt('data-act="go" data-to="#/start"', 'spark', 'Start forfra som ny', 'Velkomsten første gang, med dine egne mål')}
-    ${opt('data-act="resetdata"', 'reset', 'Nulstil eksempeldata', 'Start forfra med de opdigtede data')}
+    ${opt('data-act="go" data-to="#/principper"', 'spark', t('Mine principper'), t('Det, du vil leve efter'))}
+    ${opt('data-act="go" data-to="#/velkomst"', 'home', t('Vis velkomsten'), t('Den korte intro, når appen åbner'))}
+    ${opt('data-act="go" data-to="#/start"', 'spark', t('Start forfra som ny'), t('Velkomsten første gang, med dine egne mål'))}
+    ${opt('data-act="resetdata"', 'reset', t('Nulstil eksempeldata'), t('Start forfra med de opdigtede data'))}
   </div>`,
 };
 
@@ -339,14 +355,16 @@ function closeSheet(instant) {
 // ── Start ─────────────────────────────────────────────────
 if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
 load();
+await setLang(setting('lang')); // ordbogen hentes, før noget bliver tegnet
 const params = new URLSearchParams(location.search);
+if (params.has('sprog')) { await setLang(params.get('sprog')); setSetting('lang', getLang()); } // ?sprog=de (test)
 if (params.has('nulstil')) reset();
 const wantWelcome = setting('welcome') && params.get('velkomst') !== '0' && !sessionStorage.getItem('velkommen');
 const atHome = location.hash === '' || location.hash === '#/';
 const startNew = params.has('ny');
 // ?nulstil og ?ny fjernes fra adressen, så en genindlæsning ikke gør det igen
-if (params.has('nulstil') || startNew) {
-  params.delete('nulstil'); params.delete('ny');
+if (params.has('nulstil') || startNew || params.has('sprog')) {
+  params.delete('nulstil'); params.delete('ny'); params.delete('sprog');
   const qs = params.toString();
   history.replaceState(null, '', location.pathname + (qs ? '?' + qs : '') + location.hash);
 }

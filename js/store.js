@@ -3,6 +3,10 @@ import { seed } from './data.js';
 import { key, fromKey, addDays, today, diffDays, localISO, uid } from './util.js';
 import { principlesShare, PRINCIPLES } from './lists.js';
 import { delPhotos, exportPhotos, importPhotos } from './photos.js';
+import { t, DEFAULT_LANG } from './i18n.js';
+
+// Et mål, der hedder noget med journal (på dansk eller det valgte sprog), kobles til journalen
+const isJournalTitle = s => /journal/i.test(s) || s === t('Skriv i journalen');
 
 const KEY = 'app2.v2';
 const VERSION = 2;
@@ -17,6 +21,7 @@ export const st = () => S;
 // ── Indstillinger ─────────────────────────────────────────
 // Stier med punktum: setting('screen.mins'), setSetting('block.level', 'svaer')
 const DEFAULTS = {
+  lang: DEFAULT_LANG,
   welcome: true, haptics: true, petals: true,
   screen: { on: false, mins: 20, apps: { tiktok: 20, instagram: 20, youtube: 30 }, total: true, why: true },
   block: { adult: false, level: 'svaer', note: '', person: '', code: '', since: null, offAt: null, lockApps: false, lockList: ['tiktok', 'instagram', 'snapchat', 'youtube'] },
@@ -46,7 +51,7 @@ export async function exportData() {
 }
 export async function importData(text) {
   const d = JSON.parse(text);
-  if (!d || d.v !== VERSION || !d.user || !Array.isArray(d.daily)) throw new Error('Filen ligner ikke data fra appen.');
+  if (!d || d.v !== VERSION || !d.user || !Array.isArray(d.daily)) throw new Error(t('Filen ligner ikke data fra appen.'));
   const photos = d._photos;
   delete d._photos;
   if (photos) await importPhotos(photos);
@@ -64,7 +69,7 @@ export function load() {
   if (!S.principles) S.principles = PRINCIPLES.map(([k, label]) => ({ k, label, archived: false }));
   if (!S.settings) {
     // Første gang: et mål med "journal" i navnet bliver koblet til journalen (kan ændres i indstillinger)
-    if (!S.daily.some(g => g.journal)) { const g = S.daily.find(x => /journal/i.test(x.title)); if (g) g.journal = true; }
+    if (!S.daily.some(g => g.journal)) { const g = S.daily.find(x => isJournalTitle(x.title)); if (g) g.journal = true; }
   }
   S.settings = mergeDefaults(S.settings);
   localStorage.removeItem('app2.v1'); // gammel udgave med trading-data
@@ -84,7 +89,7 @@ function freshState({ name, why = '', forget = '', goals = [], daily = [] }) {
   const s = {
     v: VERSION, user: { name, start: T, why, forget }, checks: {}, notes: [], journal: [], focus: [], lock: null, settings: mergeDefaults(S?.settings),
     principles: PRINCIPLES.map(([k, label]) => ({ k, label, archived: false })),
-    daily: daily.map((title, i) => ({ id: 'd' + (i + 1), title, note: '', days: [0, 1, 2, 3, 4, 5, 6], created: T, archived: false, ...(/journal/i.test(title) ? { journal: true } : {}) })),
+    daily: daily.map((title, i) => ({ id: 'd' + (i + 1), title, note: '', days: [0, 1, 2, 3, 4, 5, 6], created: T, archived: false, ...(isJournalTitle(title) ? { journal: true } : {}) })),
     future: goals.map((g, i) => ({ id: 'f' + (i + 1), title: g.title, why: g.why || '', area: g.area || 'Andet', deadline: g.deadline || deadline, created: T, archived: false, milestones: [] })),
   };
   s.future.forEach((f, i) => {
@@ -194,7 +199,7 @@ export function history(g, weeks = 5) {
 
 export function addDaily(title, note = '', days = [0, 1, 2, 3, 4, 5, 6]) {
   const g = { id: uid('d'), title, note, days, created: key(today()), archived: false };
-  if (/journal/i.test(title) && !S.daily.some(x => x.journal && !x.archived)) g.journal = true; // sættes af sig selv ved refleksion
+  if (isJournalTitle(title) && !S.daily.some(x => x.journal && !x.archived)) g.journal = true; // sættes af sig selv ved refleksion
   S.daily.push(g); save();
   return g;
 }
@@ -461,7 +466,8 @@ export function saveEntry(e) {
 // ── Principper (dine egne) ────────────────────────────────
 // Slettede gemmes som arkiverede, så gamle refleksioner stadig kan vise dem.
 export const principles = () => S.principles.filter(p => !p.archived);
-export const principleLabel = k => S.principles.find(p => p.k === k)?.label || 'Slettet princip';
+// Standardprincipperne er gemt på dansk og vises på det valgte sprog; dine egne vises, som du skrev dem
+export const principleLabel = k => t(S.principles.find(p => p.k === k)?.label || 'Slettet princip');
 export function addPrinciple(label) { const p = { k: uid('p'), label, archived: false }; S.principles.push(p); save(); return p; }
 export function setPrinciple(k, label) { const p = S.principles.find(x => x.k === k); if (p) { p.label = label; save(); } }
 export function removePrinciple(k) { const p = S.principles.find(x => x.k === k); if (p) { p.archived = true; save(); } }

@@ -2,6 +2,7 @@
 import { esc, today, dayName, longDate, cap, greeting } from '../util.js';
 import { st, daysSinceStart } from '../store.js';
 import { spiral, petals } from '../comp.js';
+import { t } from '../i18n.js';
 
 export const cls = 'is-welcome';
 let timer = 0;
@@ -9,11 +10,11 @@ let timer = 0;
 export function render() {
   const T = today();
   const [a, ...b] = greeting().split(' ');
-  return `<div class="welcome" data-act="enter" role="button" aria-label="Fortsæt til forsiden">
+  return `<div class="welcome" data-act="enter" role="button" aria-label="${t('Fortsæt til forsiden')}">
     ${petals(12, 1)}
     ${spiral(560, 'w-spiral')}
     <div class="w-in">
-      <span class="label gold">Dag ${daysSinceStart()}</span>
+      <span class="label gold">${t('Dag {n}', { n: daysSinceStart() })}</span>
       <h1 class="w-title">${a} <span class="dim">${b.join(' ')}</span></h1>
       <i class="w-line"></i>
       <p class="sub">${esc(st().user.name)}</p>
